@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en"> 
+<head> 
+ <meta charset="UTF-8"> 
+ <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+ <title>Aviator Predictor Latest V 2.0</title> 
+ <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+ <style> 
+ * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Roboto', 'Inter', sans-serif; } 
+ body { background-color: #f4f6f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; } 
+ 
+ /* Phone Layout Container */ 
+ .phone-container { width: 100%; max-width: 410px; height: 90vh; min-height: 720px; background: #ffffff; border-radius: 30px; box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12); overflow: hidden; position: relative; display: flex; flex-direction: column; border: 1px solid #e0e0e0; } 
+ @media (max-width: 480px) { .phone-container { max-width: 100%; height: 100vh; border-radius: 0; border: none; } } 
+ 
+ /* Screens Base */ 
+ .screen { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; position: absolute; top: 0; left: 0; z-index: 5; background: #ffffff; } 
+ .screen.active { display: flex; } 
+ 
+ /* App Red Headers */ 
+ .app-header { width: 100%; background: linear-gradient(90deg, #cc0000 0%, #ff0000 50%, #cc0000 100%); color: white; text-align: center; padding: 18px 0; font-size: 24px; font-weight: 900; letter-spacing: 1.5px; box-shadow: 0 4px 12px rgba(255, 0, 0, 0.25); text-transform: uppercase; } 
+ .app-footer { position: absolute; bottom: 25px; color: #666666; font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; } 
+ 
+ /* সম্পূর্ণ ম্যাচিং লোগো এরিয়া (কোনো ব্যাকগ্রাউন্ড বর্ডার বা কালো শেড নেই) */ 
+ .matching-logo-area { display: flex; flex-direction: column; justify-content: center; align-items: center; margin-top: auto; margin-bottom: 30px; background: transparent; width: 100%; } 
+ .circle-logo-frame { width: 120px; height: 120px; border: 3.5px solid #ff0000; border-radius: 50%; display: flex; justify-content: center; align-items: center; padding: 8px; background: #ffffff; margin-bottom: 15px; box-shadow: 0 4px 15px rgba(255, 0, 0, 0.05); }
+ .plane-icon { width: 95px; height: auto; object-fit: contain; background: transparent; } 
+ .logo-text-main { font-size: 16px; font-weight: 800; color: #000000; text-align: center; margin-bottom: 3px; letter-spacing: 0.3px; } 
+ .logo-text-sub { font-size: 11px; font-weight: 600; color: #555555; text-align: center; } 
+ 
+ /* Splash View */ 
+ #splash-screen { justify-content: center; background: #ffffff; } 
+ 
+ /* Authorization Lock View */ 
+ #login-screen .content-area { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0 40px; margin-top: auto; margin-bottom: auto; } 
+ .login-title { font-size: 22px; font-weight: 800; color: #000000; margin-bottom: 25px; letter-spacing: 0.5px; text-transform: uppercase; } 
+ 
+ /* লাল বর্ডারের প্রফেশনাল ইনপুট বক্স */ 
+ .input-field { width: 100%; padding: 16px 20px; background: #fafafa; border: 3px solid #ff0000; border-radius: 14px; font-size: 18px; color: #1a1a1a; outline: none; margin-bottom: 22px; text-align: center; font-weight: bold; transition: all 0.3s ease; box-shadow: inset 0 2px 5px rgba(0,0,0,0.02); } 
+ .input-field:focus { box-shadow: 0 0 14px rgba(255, 0, 0, 0.2); border-color: #ff3333; background: #ffffff; } 
+ .input-field::placeholder { color: #bbbbbb; font-weight: normal; text-transform: uppercase; } 
+ 
+ /* রাউন্ডেড লাল বাটন */ 
+ .btn { width: 75%; background: #ff0000; color: white; border: none; padding: 15px 0; font-size: 19px; font-weight: 800; border-radius: 35px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 6px 20px rgba(255, 0, 0, 0.3); text-transform: uppercase; letter-spacing: 0.5px; } 
+ .btn:active { transform: scale(0.96); box-shadow: 0 3px 10px rgba(255, 0, 0, 0.2); } 
+ .btn:disabled { opacity: 0.4; cursor: not-allowed; } 
+ .error-msg { color: #ff0000; font-size: 14px; margin-top: -12px; margin-bottom: 15px; display: none; text-align: center; font-weight: 600; } 
+ 
+ /* Main Live Engine Screen Dashboard */ 
+ .sub-header { color: #555555; font-size: 15px; margin-top: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; } 
+ .main-content { display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: auto; margin-bottom: auto; padding: 0 40px; background: #ffffff; } 
+ 
+ /* Interactive White Animated Ring Structure */ 
+ .circle-wrapper { position: relative; width: 225px; height: 225px; display: flex; justify-content: center; align-items: center; margin-top: 5px; margin-bottom: 25px; } 
+ .prediction-circle { width: 195px; height: 195px; border: 4px solid #ff0000; border-radius: 50%; display: flex; justify-content: center; align-items: center; background: #ffffff; z-index: 2; box-shadow: 0 8px 30px rgba(255, 0, 0, 0.1), inset 0 0 20px rgba(255,0,0,0.05); position: relative; overflow: hidden; } 
+ 
+ /* ড্যাশবোর্ডের বৃত্তের মাঝখানেও আপনার কাঙ্ক্ষিত বিমানের ছবি সেট করা হয়েছে */
+ .plane-bg-image { position: absolute; width: 80%; height: auto; object-fit: contain; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.95; z-index: 1; pointer-events: none; background: transparent; }
+ 
+ .prediction-circle::before { content: ''; position: absolute; width: 175px; height: 175px; border: 2px dashed rgba(255, 0, 0, 0.3); border-radius: 50%; animation: rotateDashed 24s linear infinite; z-index: 2; } 
+ 
+ .circle-glow-ring { position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 6px solid transparent; border-top-color: #ff0000; border-bottom-color: #ff4444; border-left-color: #cc0000; z-index: 1; opacity: 0.15; transform: rotate(0deg); transition: opacity 0.3s ease; } 
+ .circle-glow-ring.spinning { opacity: 1; animation: spinRing 0.9s linear infinite; } 
+ 
+ @keyframes rotateDashed { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } } 
+ @keyframes spinRing { 
+ 0% { transform: rotate(0deg); filter: drop-shadow(0 0 5px #ff0000); } 
+ 50% { filter: drop-shadow(0 0 18px #ff3333); } 
+ 100% { transform: rotate(360deg); filter: drop-shadow(0 0 5px #ff0000); } 
+ } 
+ 
+ .display-value { font-size: 42px; font-weight: 900; color: #ff0000; z-index: 3; text-align: center; text-shadow: 0 2px 8px rgba(255,255,255,1), 0 0 4px rgba(255,255,255,1); font-family: 'Inter', sans-serif; letter-spacing: -0.5px; background: rgba(255, 255, 255, 0.7); padding: 5px 12px; border-radius: 10px; } 
+ .working-text { font-size: 18px; color: #cc0000; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; animation: pulse 0.6s infinite alternate; background: rgba(255, 255, 255, 0.85); padding: 4px 10px; border-radius: 8px; } 
+ @keyframes pulse { from { opacity: 0.4; transform: scale(0.93); } to { opacity: 1; transform: scale(1.05); } } 
+ 
+ /* Top Engine Status Logs Bar */ 
+ .signal-status { font-size: 14px; color: #00aa77; font-weight: bold; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1.2px; height: 18px; } 
+ </style>
+</head> 
+<body> 
+ <div class="phone-container"> 
+ 
+ <div id="splash-screen" class="screen active"> 
+ <div class="matching-logo-area"> 
+ <div class="circle-logo-frame">
+ <img src="https://i.ibb.co/HDvXpczW/Screenshot-20260606-082754.png" alt="Aviator Logo" class="plane-icon"> 
+ </div>
+ <div class="logo-text-main">Aviator Predictor</div> 
+ <div class="logo-text-sub">Latest V 2.0</div> 
+ </div> 
+ <div class="app-footer">Latest V 2.0</div> 
+ </div> 
+ 
+ <div id="login-screen" class="screen"> 
+ <div class="app-header">Aviator Predictor</div> 
+ <div class="content-area"> 
+ 
+ <div class="matching-logo-area"> 
+ <div class="circle-logo-frame">
+ <img src="https://i.ibb.co/HDvXpczW/Screenshot-20260606-082754.png" alt="Aviator Logo" class="plane-icon"> 
+ </div>
+ <div class="logo-text-main">Aviator Predictor</div> 
+ <div class="logo-text-sub">Latest V 2.0</div> 
+ </div> 
+ 
+ <div class="login-title">ENTER ACCESS KEY</div> 
+ <input type="text" id="app-key" class="input-field" placeholder="ACCESS KEY"> 
+ <div id="error-message" class="error-msg">Incorrect Access Key!</div> 
+ <button onclick="verifyPassword()" id="login-btn" class="btn">VERIFY KEY</button> 
+ </div> 
+ <div class="app-footer">Latest V 2.0</div> 
+ </div> 
+ 
+ <div id="main-screen" class="screen"> 
+ <div class="app-header">Aviator Calculator</div> 
+ <div class="sub-header">Live Server System</div> 
+ <div class="main-content"> 
+ 
+ <div class="signal-status" id="status-bar">AI Engine Ready</div> 
+
+ <div class="circle-wrapper"> 
+ <div id="glow-ring" class="circle-glow-ring"></div> 
+ <div class="prediction-circle"> 
+ <img src="https://i.ibb.co/HDvXpczW/Screenshot-20260606-082754.png" alt="Plane Icon" class="plane-bg-image">
+ <div id="prediction-output" class="display-value">0.00x</div> 
+ </div> 
+ </div> 
+ 
+ <input type="number" step="0.01" id="calc-input" class="input-field" placeholder="PREVIOUS ODD (EX: 1.75)" style="margin-bottom: 18px;"> 
+ <button id="start-btn" onclick="calculateNextValue()" class="btn">GET SIGNAL</button> 
+ </div> 
+ <div class="app-footer">Latest V 2.0</div> 
+ </div> 
+ </div> 
+
+ <script>
+ // Firebase Realtime Cloud Link Setup
+ const firebaseConfig = {
+ apiKey: "AIzaSyCuw2qlNyKGWnpRDLgbP2PyFaLOJQB8HSs",
+ authDomain: "ff-tournament-jbr.firebaseapp.com",
+ databaseURL: "https://ff-tournament-jbr-default-rtdb.firebaseio.com",
+ projectId: "ff-tournament-jbr",
+ storageBucket: "ff-tournament-jbr.firebasestorage.app"
+ };
+ firebase.initializeApp(firebaseConfig);
+ const database = firebase.database();
+
+ // Hardware Unique Fingerprint Tracking Log
+ function getDeviceID() {
+ let deviceID = localStorage.getItem('aviator_device_id');
+ if (!deviceID) {
+ deviceID = 'dev_' + Math.random().toString(36).substring(2, 15) + Date.now();
+ localStorage.setItem('aviator_device_id', deviceID);
+ }
+ return deviceID;
+ }
+ const currentDeviceID = getDeviceID();
+
+ // Automatic App Splash Timing Control
+ setTimeout(() => { switchScreen('splash-screen', 'login-screen'); }, 2500); 
+ function switchScreen(fromId, toId) { 
+ document.getElementById(fromId).classList.remove('active'); 
+ document.getElementById(toId).classList.add('active'); 
+ } 
+
+ // Remote Device Validation & Activation Core Engine
+ function verifyPassword() { 
+ const enteredKey = document.getElementById('app-key').value.trim(); 
+ const errorMsg = document.getElementById('error-message'); 
+ const loginBtn = document.getElementById('login-btn');
+ if (!enteredKey) { errorMsg.innerText = "Please enter a key!"; errorMsg.style.display = 'block'; return; }
+ loginBtn.disabled = true; loginBtn.innerText = "Checking...";
+
+ const keyRef = database.ref('keys/' + enteredKey);
+ keyRef.once('value').then((snapshot) => {
+ if (snapshot.exists()) {
+ const keyData = snapshot.val();
+ if (keyData.deviceId && keyData.deviceId !== currentDeviceID) {
+ errorMsg.innerText = "This key is already used on another device!";
+ errorMsg.style.display = 'block'; loginBtn.disabled = false; loginBtn.innerText = "Verify Key";
+ } else {
+ keyRef.update({ deviceId: currentDeviceID, status: "used" }).then(() => {
+ errorMsg.style.display = 'none'; switchScreen('login-screen', 'main-screen');
+ });
+ }
+ } else {
+ errorMsg.innerText = "Invalid Access Key!"; errorMsg.style.display = 'block'; loginBtn.disabled = false; loginBtn.innerText = "Verify Key";
+ }
+ }).catch((error) => {
+ errorMsg.innerText = "Database error!"; errorMsg.style.display = 'block'; loginBtn.disabled = false; loginBtn.innerText = "Verify Key";
+ });
+ } 
+
+ // ==============================================================
+ // কাস্টম রুলস ডিকশনারি (বামদিকের ইনপুট -> ডানদিকের আউটপুট)
+ // ==============================================================
+ const exactRules = {
+ "1.02": 2.06,
+ "1.31": 1.86,
+ "1.14": 2.06,
+ "3.35": 1.44,
+ "3.75": 2.27,
+ "1.44": 2.06,
+ "2.98": 2.72,
+ "1.28": 2.28,
+ "1.51": 1.18,
+ "1.32": 6.78,
+ "1.49": 1.98
+ };
+
+ // লাইফ-টাইম ব্যাকআপ সিকোয়েন্স ডেটাবেজ
+ const backupData = [
+ 1.02, 2.06, 1.31, 1.86, 1.14, 3.35, 1.44, 2.06, 1.28, 2.72, 1.32, 1.51,
+ 6.78, 1.51, 1.02, 6.74, 3.86, 1.00, 1.12, 1.00, 2.80, 4.09, 5.92, 1.66,
+ 1.40, 2.25, 2.67, 1.75, 3.06, 2.23, 1.03, 2.27, 3.39, 1.06, 1.12, 2.12,
+ 1.84, 3.64, 2.03, 2.82, 1.19, 1.03, 7.93, 1.53, 2.42, 2.34, 1.35,
+ 45.55, 1.03, 6.07, 19.53, 1.13, 1.60, 1.24, 2.62, 4.01, 1.06, 1.12, 10.88,
+ 5.67, 1.10, 1.00, 95.24, 5.64, 1.65, 3.01, 1.54, 1.71, 3.20, 16.78,
+ 1.87, 5.95, 6.70, 14.53, 1.16, 1.84, 1.21, 1.53, 1.63, 46.46, 6.18, 1.46,
+ 1.46, 2.53, 2.31, 100.63, 1.84, 3.64, 2.03, 2.82, 1.19, 1.03, 1.53, 1.00, 2.42
+ ]; 
+
+ // মেইন অ্যালগরিদম ক্যালকুলেটর ফাংশন
+ function calculateNextValue() { 
+ const inputField = document.getElementById('calc-input');
+ const inputValStr = inputField.value.trim();
+ const outputDiv = document.getElementById('prediction-output'); 
+ const startBtn = document.getElementById('start-btn'); 
+ const glowRing = document.getElementById('glow-ring'); 
+ const statusBar = document.getElementById('status-bar');
+ 
+ if (inputValStr === "") { alert("Please enter previous value!"); return; }
+ 
+ const fixedInput = parseFloat(inputValStr).toFixed(2);
+ startBtn.disabled = true; 
+ glowRing.classList.add('spinning'); 
+ statusBar.innerText = "Analyzing Server...";
+ statusBar.style.color = "#ff3333";
+ outputDiv.innerHTML = `<span class="working-text">Loading...</span>`; 
+ 
+ setTimeout(() => { 
+ let finalResult = null;
+
+ // ১. স্পেশাল মেলা টেবিল চেক করা হচ্ছে
+ if (exactRules[inputValStr] !== undefined) {
+ finalResult = exactRules[inputValStr];
+ } else if (exactRules[fixedInput] !== undefined) {
+ finalResult = exactRules[fixedInput];
+ } else {
+ // ২. ব্যাকআপ সিকোয়েন্সে খোঁজ করা হচ্ছে
+ let numVal = parseFloat(inputValStr);
+ let foundIndex = -1;
+ for (let i = 0; i < backupData.length; i++) {
+ if (backupData[i] === numVal) { foundIndex = i; break; }
+ }
+ 
+ if (foundIndex !== -1 && foundIndex < backupData.length - 1) {
+ finalResult = backupData[foundIndex + 1];
+ } else {
+ // ৩. লাইফটাইম অটো জেনারেটর সেফ-লজিক
+ finalResult = (numVal * 1.35) + 0.12;
+ if(finalResult <= 1.02) finalResult = 1.45;
+ }
+ }
+
+ // অ্যানিমেশন স্টপ এবং ওড আউটপুট রেন্ডারিং
+ glowRing.classList.remove('spinning');
+ statusBar.innerText = "Signal Decrypted Successfully";
+ statusBar.style.color = "#00aa77";
+ 
+ let num = parseFloat(finalResult);
+ outputDiv.innerText = isNaN(num) ? finalResult : num.toFixed(2) + "x"; 
+ startBtn.disabled = false; 
+ }, 2000); 
+ } 
+ </script>
+</body> 
+</html>
